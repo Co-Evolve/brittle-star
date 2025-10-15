@@ -1,0 +1,122 @@
+experiment:
+  tmp_dir: "./tmp"
+  seed: 42
+  wandb:
+    project: "brittle-star-rl"
+    group: "scenario_A_no_aversive_spots"
+    tags: [ ]
+    reinit: true
+morphology:
+  use_p_control: false
+  use_torque_control: true
+  use_tendons: false
+  num_arms: 5
+  num_segments_per_arm: 6
+arena:
+  size: [ 6, 3 ]
+  sand_ground_color: True
+  attach_target: False
+  light_map_resolution: 75
+environment:
+  type: "light_escape"
+  render:
+    render_mode: "human"
+    camera_ids: [ 0, 1 ]
+    render_size: [ 480, 640 ]
+  simulation:
+    num_physics_steps_per_control_step: 4
+    time_scale: 2.5
+    simulation_time: 25
+    solver_iterations: 3
+    solver_ls_iterations: 5
+    friction_cone: "pyramidal"
+    integrator: "euler"
+  task:
+    light_perlin_noise_scale: 0
+    joint_randomization_noise_scale: 0.0
+    color_contacts: true
+    random_initial_rotation: True
+    num_aversive_spots: 0
+    aversive_spot_min_world_radius: 0.05
+    aversive_spot_max_world_radius: 0.2
+  wrappers:
+    observation_selector:
+      labels:
+        [
+          "segment_contact",
+          "segment_light_intake",
+          "joint_position",
+          "joint_velocity",
+          "actuator_force",
+          "joint_actuator_force",
+        ]
+    observation_clipper:
+      joint_velocity: [ -6.0, 6.0 ]
+      segment_contact: [ 0.0, 30.0 ]
+      joint_actuator_force: [ -10, 10 ]
+    observation_splitter:
+      labels: [ "joint_position", "joint_velocity", "actuator_force", "joint_actuator_force" ]
+    arm_splitter:
+      global_observations: [ ]
+controller:
+  type: "decentralized_spatial"
+  actor:
+    num_message_passing_iterations: 1
+    num_bins_per_action_dimension: 9
+    observation_embedding_hidden_dimensions: [ 64, 32 ]
+    radial_nerve_gru_hidden_dimension: 128
+    ganglion_message_embedding_hidden_dimensions: [ 128 ]
+    ganglion_gru_hidden_dimension: 256
+    gradient_cutoff: false
+  critic:
+    num_message_passing_iterations: 1
+    observation_embedding_hidden_dimensions: [ 64, 32 ]
+    radial_nerve_gru_hidden_dimension: 128
+    ganglion_message_embedding_hidden_dimensions: [ 128 ]
+    ganglion_gru_hidden_dimension: 256
+    gradient_cutoff: false
+ppo:
+  total_timesteps: 100_000_000
+  num_envs: 1024
+  learning_rate: 0.0003
+  end_learning_rate: 0.00005
+  anneal_lr: true
+  gamma: 0.995
+  gae_lambda: 0.95
+  sequence_length: 128
+  rollout_length: 128
+  num_minibatches: 16
+  update_epochs: 6
+  norm_adv: true
+  clip_coef: 0.2
+  ent_coef: 0.003
+  vf_coef: 0.5
+  max_grad_norm: 1.0
+  log_frequency: 500_000
+  checkpoint_frequency: 20_000_000
+  evaluation_frequency: 20_000_000
+  evaluation_num_episodes: 64
+  visual_evaluations: true
+  reward_normalisation: false
+  clip_vloss: true
+log_metrics: [
+  "shaped_reward",
+  "task_reward",
+  "task_reward_weighted",
+  "energy",
+  "energy_weighted",
+  "disk_angular_velocity",
+  "disk_x_angular_velocity",
+  "disk_y_angular_velocity",
+  "disk_z_angular_velocity",
+]
+reward_shaping:
+  scale: 1.0
+  shapes:
+    task_reward:
+      schedule: "constant"
+      weight: 1.0
+    energy:
+      schedule: "linear"
+      target_weight: -2.75
+      timestep_limit: 50_000_000
